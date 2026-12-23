@@ -40,14 +40,32 @@ export default function App() {
 
   const conformitySpec = buildConformitySpec({ completedControlIds: completedControls });
 
-  const handleDownloadBundle = () => {
+  const handleDownloadBundle = async () => {
+    const testbench = generateVerilogTestbench(dataWidth as 16 | 32 | 64);
+    const encoder = new TextEncoder();
+    const digest = async (content: string) => {
+      const hash = await crypto.subtle.digest('SHA-256', encoder.encode(content));
+      return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    };
+    const releaseManifest = {
+      schemaVersion: '1.0',
+      standard: 'G1P-STD-1.0',
+      generatedAt: new Date().toISOString(),
+      signatureStatus: 'unsigned-browser-export',
+      note: 'These SHA-256 digests detect accidental changes; they are not a cryptographic signature or independent build attestation.',
+      artifacts: [
+        { path: 'g1p_guardrail.v', algorithm: 'SHA-256', sha256: await digest(verilogCode), bytes: encoder.encode(verilogCode).byteLength },
+        { path: 'g1p_guardrail_tb.v', algorithm: 'SHA-256', sha256: await digest(testbench), bytes: encoder.encode(testbench).byteLength },
+      ],
+    };
     const archive = zipSync({
       'G1P-STD-1.0/CONFORMITY-SPECIFICATION.md': strToU8(buildConformityMarkdown(conformitySpec)),
       'G1P-STD-1.0/conformity-specification.json': strToU8(JSON.stringify(conformitySpec, null, 2) + '\\n'),
       'G1P-STD-1.0/g1p_guardrail.v': strToU8(verilogCode),
-      'G1P-STD-1.0/g1p_guardrail_tb.v': strToU8(generateVerilogTestbench(dataWidth as 16 | 32 | 64)),
+      'G1P-STD-1.0/g1p_guardrail_tb.v': strToU8(testbench),
+      'G1P-STD-1.0/release-manifest.json': strToU8(JSON.stringify(releaseManifest, null, 2) + '\\n'),
     }, { level: 6 });
-    const blob = new Blob([archive], { type: 'application/zip' });
+    const blob = new Blob([archive.buffer as ArrayBuffer], { type: 'application/zip' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
