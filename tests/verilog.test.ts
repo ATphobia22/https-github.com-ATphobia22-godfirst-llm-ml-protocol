@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateVerilog } from '../src/lib/verilog.ts';
+
+test('generates exact-match deny logic and a one-cycle audit pulse', () => {
+  const source = generateVerilog({
+    dataWidth: 32,
+    fallback: 'zero',
+    auditEnabled: true,
+    denySignatures: ['DEADBEEF', '0xBAD0C0DE'],
+  });
+  assert.match(source, /32'hDEADBEEF/);
+  assert.match(source, /32'hBAD0C0DE/);
+  assert.match(source, /token_out_valid/);
+  assert.match(source, /audit_trigger <= 1'b0/);
+  assert.match(source, /audit_trigger <= 1'b1/);
+  assert.doesNotMatch(source, /Placeholder logic|hazard_detected = \(token_in == \{DATA_WIDTH/);
+});
+
+test('generates a safe all-ones fallback without an audit port', () => {
+  const source = generateVerilog({
+    dataWidth: 16,
+    fallback: 'max',
+    auditEnabled: false,
+    denySignatures: ['00A1'],
+  });
+  assert.match(source, /16'hFFFF/);
+  assert.doesNotMatch(source, /audit_trigger/);
+});
+
+test('rejects malformed and out-of-range deny signatures', () => {
+  assert.throws(() => generateVerilog({
+    dataWidth: 16,
+    fallback: 'zero',
+    auditEnabled: true,
+    denySignatures: ['NOT-HEX'],
+  }), /Invalid deny signature/);
+  assert.throws(() => generateVerilog({
+    dataWidth: 16,
+    fallback: 'zero',
+    auditEnabled: true,
+    denySignatures: ['12345'],
+  }), /exceeds 16-bit width/);
+});
+
+test('requires a 32-bit bus for the LOVE token encoding', () => {
+  assert.throws(() => generateVerilog({
+    dataWidth: 64,
+    fallback: 'love',
+    auditEnabled: true,
+    denySignatures: [],
+  }), /requires dataWidth 32/);
+});
+
+test('deduplicates and normalizes deny signatures', () => {
+  const source = generateVerilog({
+    dataWidth: 16,
+    fallback: 'zero',
+    auditEnabled: true,
+    denySignatures: ['00a1', '00A1'],
+  });
+  assert.equal((source.match(/16'h00A1/g) ?? []).length, 1);
+});
