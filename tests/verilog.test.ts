@@ -12,8 +12,8 @@ test('generates exact-match deny logic and a one-cycle audit pulse', () => {
   assert.match(source, /32'hDEADBEEF/);
   assert.match(source, /32'hBAD0C0DE/);
   assert.match(source, /token_out_valid/);
-  assert.match(source, /audit_trigger <= 1'b0/);
-  assert.match(source, /audit_trigger <= 1'b1/);
+  assert.match(source, /audit_trigger\\s*<=\\s*1'b0/);
+  assert.match(source, /audit_trigger\\s*<=\\s*1'b1/);
   assert.doesNotMatch(source, /Placeholder logic|hazard_detected = \(token_in == \{DATA_WIDTH/);
 });
 
