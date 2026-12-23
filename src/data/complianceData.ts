@@ -55,7 +55,7 @@ export const COMPLIANCE_CONTROLS: ComplianceControl[] = [
       'EU AI Act': 'Article 5 prohibited practices where the specific statutory elements apply; Articles 9 and 10 risk management and data governance for applicable high-risk systems.',
       'ISO/IEC 42001': 'Clauses 6.1, 6.2 and 8.2–8.3 — risk assessment, objectives, and treatment.',
     },
-    linkedControlIds: ['G1P-T1-02'],
+    linkedControlIds: ['G1P-T1-01', 'G1P-T1-02', 'G1P-T2-02'],
     implementationBoundary: 'A hardware matcher cannot identify a child or infer semantic harm. The upstream classifier, age/context controls, and risk process must be separately evaluated. The EU AI Act does not impose a blanket ban on all harmful outputs.',
   },
   {
@@ -125,7 +125,7 @@ export const COMPLIANCE_CONTROLS: ComplianceControl[] = [
       'EU AI Act': 'Post-market monitoring and market-surveillance duties for the relevant provider/deployer role and system classification.',
       'ISO/IEC 42001': 'Clauses 9.2, 9.3 and 10 — internal audit, management review, and improvement.',
     },
-    linkedControlIds: ['G1P-T3-01', 'G1P-T4-01', 'G1P-T4-02'],
+    linkedControlIds: ['G1P-T1-03', 'G1P-T3-01', 'G1P-T4-01', 'G1P-T4-02'],
     implementationBoundary: 'Stage 1/Stage 2 are common certification-audit stages, not universal statutory stages. G1P self-assessment is not independent certification; the audit scheme, auditor competence, scope, and surveillance rules must be defined.',
   },
 ];
