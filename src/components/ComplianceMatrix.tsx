@@ -39,7 +39,7 @@ export const ComplianceMatrix: React.FC<ComplianceMatrixProps> = ({
 
   const exportJson = (): void => {
     downloadTextFile(
-      `${JSON.stringify(spec, null, 2)}\\n`,
+      `${JSON.stringify(spec, null, 2)}\n`,
       `${spec.standard.toLowerCase()}-conformity-spec.json`,
       'application/json;charset=utf-8',
     );
