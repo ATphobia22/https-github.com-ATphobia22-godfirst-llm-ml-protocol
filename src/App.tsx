@@ -81,7 +81,7 @@ export default function App() {
     dataWidth: dataWidth as 16 | 32 | 64,
     fallback: safeStrategy === 'LOVE_TOKEN' ? 'love' : 'zero',
     auditEnabled: enableAudit,
-    denySignatures: denySignatures.split(/[\\s,]+/).filter(Boolean),
+    denySignatures: denySignatures.split(/[\s,]+/).filter(Boolean),
   });
 
   return (
