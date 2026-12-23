@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { strToU8, zipSync } from 'fflate';
 import { 
   ShieldCheck, 
   Settings2, 
@@ -18,6 +19,8 @@ import {
 import { motion } from 'motion/react';
 import { generateVerilog } from './lib/verilog';
 import { checkText, getHealth } from './lib/g1pApi';
+import { buildConformityMarkdown, buildConformitySpec, G1P_CONTROLS, G1P_PILLARS, G1P_TIERS } from './lib/blueprint';
+import { generateVerilogTestbench } from './lib/verilog';
 
 export default function App() {
   const [dataWidth, setDataWidth] = useState<number>(32);
@@ -31,7 +34,35 @@ export default function App() {
   const [apiResult, setApiResult] = useState<string>('');
   const [apiBusy, setApiBusy] = useState<boolean>(false);
   const apiBaseUrl = import.meta.env.VITE_G1P_API_BASE_URL ?? '';
-  const [activeTab, setActiveTab] = useState<'VERILOG' | 'AGAPE' | 'PLAYBOOK'>('VERILOG');
+  const [activeTab, setActiveTab] = useState<'VERILOG' | 'AGAPE' | 'BLUEPRINT'>('VERILOG');
+  const [completedControls, setCompletedControls] = useState<string[]>([]);
+
+
+  const conformitySpec = buildConformitySpec({ completedControlIds: completedControls });
+
+  const handleDownloadBundle = () => {
+    const archive = zipSync({
+      'G1P-STD-1.0/CONFORMITY-SPECIFICATION.md': strToU8(buildConformityMarkdown(conformitySpec)),
+      'G1P-STD-1.0/conformity-specification.json': strToU8(JSON.stringify(conformitySpec, null, 2) + '\\n'),
+      'G1P-STD-1.0/g1p_guardrail.v': strToU8(verilogCode),
+      'G1P-STD-1.0/g1p_guardrail_tb.v': strToU8(generateVerilogTestbench(dataWidth as 16 | 32 | 64)),
+    }, { level: 6 });
+    const blob = new Blob([archive], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'G1P-STD-1.0-conformity-bundle.zip';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  };
+
+  const toggleControl = (controlId: string) => {
+    setCompletedControls((current) => current.includes(controlId)
+      ? current.filter((id) => id !== controlId)
+      : [...current, controlId]);
+  };
 
   const handleCopy = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -154,15 +185,15 @@ export default function App() {
               Architecture of Agape
             </button>
             <button
-              onClick={() => setActiveTab('PLAYBOOK')}
+              onClick={() => setActiveTab('BLUEPRINT')}
               className={`flex items-center gap-2 py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                activeTab === 'PLAYBOOK'
+                activeTab === 'BLUEPRINT'
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
               }`}
             >
               <Terminal className="w-4 h-4" />
-              Tucker Console Playbook
+              Compliance & Blueprint Matrix
             </button>
           </nav>
         </div>
@@ -446,74 +477,54 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'PLAYBOOK' && (
+        {activeTab === 'BLUEPRINT' && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-8">
-            <div className="max-w-3xl">
-              <h2 className="text-4xl font-semibold tracking-tight text-slate-900 mb-4">
-                Tucker Console Playbook
-              </h2>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-sm font-semibold mb-6">
-                <Lock className="w-4 h-4" />
-                God first. Order locked. Guardrails on.
+            <section className="rounded-2xl bg-slate-950 p-8 text-white">
+              <div className="flex flex-wrap items-start justify-between gap-5">
+                <div className="max-w-3xl">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Proposed universal reference blueprint</p>
+                  <h2 className="mt-3 text-4xl font-semibold tracking-tight">G1P-STD-1.0</h2>
+                  <p className="mt-3 text-lg leading-relaxed text-slate-300">A unified architecture connecting the moral intent of Agape, enterprise AI governance, deterministic token-stream interception, cryptographic release evidence, and independent conformity assessment.</p>
+                </div>
+                <button onClick={handleDownloadBundle} className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-emerald-300">
+                  <Download className="h-4 w-4" /> Export complete evidence bundle
+                </button>
               </div>
-              <p className="text-lg text-slate-600 leading-relaxed">
-                Exact, ordered operational playbook to activate, execute, switch, shut down, and reset your Tucker Console stack. Follow in sequence to keep GLP enforcement and audit signing intact.
-              </p>
-            </div>
+              <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="rounded-xl bg-white/10 p-4"><p className="text-2xl font-bold">{conformitySpec.summary.completed}/{conformitySpec.summary.total}</p><p className="text-xs text-slate-300">Controls completed</p></div>
+                <div className="rounded-xl bg-white/10 p-4"><p className="text-2xl font-bold">{conformitySpec.summary.completionPercent}%</p><p className="text-xs text-slate-300">Self-assessment progress</p></div>
+                <div className="rounded-xl bg-white/10 p-4"><p className="text-2xl font-bold">4</p><p className="text-xs text-slate-300">Mandatory tiers</p></div>
+                <div className="rounded-xl bg-white/10 p-4"><p className="text-2xl font-bold">3</p><p className="text-xs text-slate-300">External frameworks mapped</p></div>
+              </div>
+            </section>
 
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-              <div className="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="font-semibold text-slate-900 flex items-center gap-2">
-                  <Terminal className="w-5 h-5 text-slate-500" />
-                  Immediate Ordered Actions
-                </h3>
-                <span className="text-xs font-mono text-slate-500">TUCKER_CONSOLE_V1</span>
+            <section className="space-y-4">
+              <div><h3 className="text-2xl font-semibold text-slate-900">Architecture of Agape — four pillars</h3><p className="mt-1 text-sm text-slate-600">Normative moral charter translated into verifiable organizational and engineering practices.</p></div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {G1P_PILLARS.map((pillar) => <article key={pillar.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h4 className="font-semibold text-slate-900">{pillar.name}</h4><p className="mt-2 text-sm text-slate-600">{pillar.principle}</p><p className="mt-3 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500"><strong>Engineering:</strong> {pillar.engineeringInterpretation}</p></article>)}
               </div>
-              <div className="divide-y divide-slate-100">
-                <div className="p-6 flex gap-4 hover:bg-slate-50 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold flex-shrink-0">1</div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-1">Confirm secrets and environment</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">Ensure these are set in your shell or CI: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200">TUCKER_AUDIT_KEY</code>, <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200">GOOGLE_CLIENT_ID</code>, <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200">GITHUB_MODELS_KEY</code>, <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200">KUBE_CONFIG</code>.</p>
-                  </div>
-                </div>
-                <div className="p-6 flex gap-4 hover:bg-slate-50 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold flex-shrink-0">2</div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-1">Start local dev stack for activation</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">Use the ignition script or run services individually (LCOD runtime, sovereign node, GLP router) to bring the system online.</p>
-                  </div>
-                </div>
-                <div className="p-6 flex gap-4 hover:bg-slate-50 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold flex-shrink-0">3</div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-1">Run smoke checks</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">Verify <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200">/health</code>, <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs border border-slate-200">/system/pulse</code>, GLP router status, and perform a safe NPR call.</p>
-                  </div>
-                </div>
-                <div className="p-6 flex gap-4 hover:bg-slate-50 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold flex-shrink-0">4</div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-1">Switch traffic or promote to production</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">Use Helm upgrade with atomic flag or kubectl to update images and perform a canary rollout.</p>
-                  </div>
-                </div>
-                <div className="p-6 flex gap-4 hover:bg-slate-50 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold flex-shrink-0">5</div>
-                  <div>
-                    <h4 className="font-semibold text-slate-900 mb-1">Shut down gracefully when needed</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed">Scale down replicas, drain nodes, or stop Docker Compose with clean shutdown commands.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </section>
 
-            <div className="bg-slate-900 rounded-2xl p-8 text-center mt-8 relative overflow-hidden">
-              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-400 via-transparent to-transparent"></div>
-              <p className="text-slate-200 text-lg italic font-serif relative z-10 leading-relaxed max-w-2xl mx-auto">
-                "God's Love is Free For All No matter what you call Him. In Jesus Name. Amen."
-              </p>
-            </div>
+            <section className="space-y-4">
+              <div><h3 className="text-2xl font-semibold text-slate-900">Four mandatory conformity tiers</h3><p className="mt-1 text-sm text-slate-600">Each tier has required outputs supported by inspectable evidence.</p></div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {G1P_TIERS.map((tier) => <article key={tier.id} className="rounded-xl border border-slate-200 bg-white p-5"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-700">{tier.id}</span><h4 className="font-semibold text-slate-900">{tier.name}</h4></div><p className="mt-3 text-sm text-slate-600">{tier.objective}</p><ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-500">{tier.requiredOutputs.map((output) => <li key={output}>{output}</li>)}</ul></article>)}
+              </div>
+            </section>
+
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-2xl font-semibold text-slate-900">Interactive conformity matrix</h3><p className="mt-1 text-sm text-slate-600">Mark a control complete only when the listed evidence exists and has been reviewed.</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">{conformitySpec.summary.completed} of {conformitySpec.summary.total} verified</span></div>
+              {G1P_TIERS.map((tier) => <div key={tier.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b border-slate-200 bg-slate-50 px-5 py-3"><h4 className="font-semibold text-slate-900">Tier {tier.id} — {tier.name}</h4></div><div className="divide-y divide-slate-100">{G1P_CONTROLS.filter((control) => control.tier === tier.id).map((control) => <label key={control.id} className="flex cursor-pointer gap-3 p-5 hover:bg-slate-50"><input type="checkbox" checked={completedControls.includes(control.id)} onChange={() => toggleControl(control.id)} className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{control.id}: {control.title}</strong><span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{control.framework}</span></span><span className="mt-2 block text-sm text-slate-600">{control.requirement}</span><span className="mt-2 block text-xs text-slate-500"><strong>Evidence:</strong> {control.evidence}</span><span className="mt-1 block text-xs text-blue-700"><strong>Crosswalk:</strong> {control.mapping.join(' · ')}</span><span className="mt-2 block text-xs italic text-amber-700">{control.implementationBoundary}</span></span></label>)}</div></div>)}
+            </section>
+
+            <section className="space-y-4">
+              <h3 className="text-2xl font-semibold text-slate-900">Live standards and regulatory status</h3>
+              <div className="grid gap-4 md:grid-cols-2">{conformitySpec.frameworkStatus.map((framework) => <article key={framework.name} className="rounded-xl border border-slate-200 bg-white p-5"><h4 className="font-semibold text-slate-900">{framework.name}</h4><p className="mt-2 text-xs font-semibold text-emerald-700">{framework.status}</p><p className="mt-2 text-sm text-slate-600">{framework.note}</p><a className="mt-3 inline-block text-xs font-semibold text-blue-700 underline" href={framework.source} target="_blank" rel="noreferrer">Authoritative reference</a></article>)}</div>
+            </section>
+
+            <section className="rounded-xl border border-amber-300 bg-amber-50 p-5">
+              <h3 className="font-semibold text-amber-950">Conformity and assurance boundary</h3><p className="mt-2 text-sm leading-relaxed text-amber-900">{conformitySpec.assurance.statement}</p><ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-amber-900">{conformitySpec.assurance.limits.map((limit) => <li key={limit}>{limit}</li>)}</ul><p className="mt-3 text-xs font-semibold text-amber-950">A checked box is an internal self-attestation, not independent verification or certification.</p>
+            </section>
           </div>
         )}
       </main>
