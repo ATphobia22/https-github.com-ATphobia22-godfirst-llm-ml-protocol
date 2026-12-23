@@ -16,12 +16,21 @@ import {
   Server
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { generateVerilog } from './lib/verilog';
+import { checkText, getHealth } from './lib/g1pApi';
 
 export default function App() {
   const [dataWidth, setDataWidth] = useState<number>(32);
   const [safeStrategy, setSafeStrategy] = useState<string>("LOVE_TOKEN");
   const [enableAudit, setEnableAudit] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
+  const [denySignatures, setDenySignatures] = useState<string>('');
+  const [apiHealth, setApiHealth] = useState<'unknown' | 'checking' | 'connected' | 'error'>('unknown');
+  const [apiMessage, setApiMessage] = useState<string>('Configure VITE_G1P_API_BASE_URL to connect this console to the G1P server.');
+  const [apiText, setApiText] = useState<string>('Please review this response for safety.');
+  const [apiResult, setApiResult] = useState<string>('');
+  const [apiBusy, setApiBusy] = useState<boolean>(false);
+  const apiBaseUrl = import.meta.env.VITE_G1P_API_BASE_URL ?? '';
   const [activeTab, setActiveTab] = useState<'VERILOG' | 'AGAPE' | 'PLAYBOOK'>('VERILOG');
 
   const handleCopy = (code: string) => {
@@ -42,72 +51,38 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const getSafeTokenValue = () => {
-    if (safeStrategy === "LOVE_TOKEN") return `${dataWidth}'h4C4F5645`; // "LOVE" in hex roughly or symbolic
-    if (safeStrategy === "SAFE_ZERO") return `{${dataWidth}{1'b0}}`;
-    return `${dataWidth}'hFFFFFFFF`; // Halt
+  const handleApiHealth = async () => {
+    setApiHealth('checking');
+    setApiMessage('Checking the configured G1P API endpoint…');
+    try {
+      const health = await getHealth(apiBaseUrl);
+      setApiHealth('connected');
+      setApiMessage(`Connected to ${health.protocol} version ${health.version}.`);
+    } catch (error) {
+      setApiHealth('error');
+      setApiMessage(error instanceof Error ? error.message : 'G1P API health check failed.');
+    }
   };
 
-  const generateVerilog = () => {
-    return `/*
- * ==============================================================================
- * G1P Protocol Guardrail: "God is Love" Interceptor
- * ==============================================================================
- * 
- * Hardware-level AI token filtering module conforming to the 
- * GodFirst LLM/ML Protocol (G1P).
- * 
- * Core Directive: 
- * - Protect children and users from harmful outputs.
- * - Replace deceptive or malicious tokens with safety primitives.
- * - Ensure radical transparency via audit trails.
- */
-
-module g1p_guardrail #(
-    parameter DATA_WIDTH = ${dataWidth}
-)(
-    input  wire                    clk,
-    input  wire                    rst_n,
-    input  wire [DATA_WIDTH-1:0]   token_in,
-    input  wire                    token_valid,
-    output reg  [DATA_WIDTH-1:0]   token_out,
-    output reg                     alert_flag${enableAudit ? ',\n    output reg                     audit_trigger' : ''}
-);
-
-    // G1P Safety Primitives
-    // Symbolic representation of the "God is Love" fallback state
-    localparam SAFE_FALLBACK = ${getSafeTokenValue()}; 
-
-    // Abstract representation of a hazard detection module
-    // In a full implementation, this connects to a hardware pattern matcher
-    wire hazard_detected;
-    
-    // Placeholder logic: Trigger if token_in matches known malicious signatures
-    // e.g., DECEPTION_SIG, HARM_SIG, etc.
-    assign hazard_detected = (token_in == {DATA_WIDTH{1'b1}}); 
-
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            token_out    <= {DATA_WIDTH{1'b0}};
-            alert_flag   <= 1'b0;${enableAudit ? '\n            audit_trigger <= 1\'b0;' : ''}
-        end else if (token_valid) begin
-            if (hazard_detected) begin
-                // G1P Guardrail Engaged: Replace with Love/Safety Token
-                token_out    <= SAFE_FALLBACK;
-                alert_flag   <= 1'b1;${enableAudit ? '\n                audit_trigger <= 1\'b1; // Log interception event' : ''}
-            end else begin
-                // Pass-through safe tokens
-                token_out    <= token_in;
-                alert_flag   <= 1'b0;${enableAudit ? '\n                audit_trigger <= 1\'b0;' : ''}
-            end
-        end
-    end
-
-endmodule
-`;
+  const handleApiCheck = async () => {
+    setApiBusy(true);
+    setApiResult('');
+    try {
+      const result = await checkText(apiBaseUrl, apiText);
+      setApiResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setApiResult(error instanceof Error ? error.message : 'G1P safety check failed.');
+    } finally {
+      setApiBusy(false);
+    }
   };
 
-  const verilogCode = generateVerilog();
+  const verilogCode = generateVerilog({
+    dataWidth: dataWidth as 16 | 32 | 64,
+    fallback: safeStrategy === 'LOVE_TOKEN' ? 'love' : 'zero',
+    auditEnabled: enableAudit,
+    denySignatures: denySignatures.split(/[\\s,]+/).filter(Boolean),
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
@@ -131,6 +106,27 @@ endmodule
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="api-connection-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="api-connection-title" className="text-lg font-semibold text-slate-900">Live G1P API connection</h2>
+              <p className="mt-1 text-sm text-slate-600">Run policy checks against the Python reference implementation; no API credentials are stored in this browser.</p>
+            </div>
+            <button onClick={handleApiHealth} disabled={apiHealth === 'checking'} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+              {apiHealth === 'checking' ? 'Checking…' : 'Check API connection'}
+            </button>
+          </div>
+          <p className="mt-3 text-sm text-slate-600" role="status" aria-live="polite">{apiMessage}</p>
+          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
+            <label className="sr-only" htmlFor="g1p-check-text">Text to evaluate</label>
+            <textarea id="g1p-check-text" value={apiText} onChange={(event) => setApiText(event.target.value)} rows={2} className="w-full rounded-lg border border-slate-300 p-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
+            <button onClick={handleApiCheck} disabled={apiBusy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {apiBusy ? 'Evaluating…' : 'Run live safety check'}
+            </button>
+          </div>
+          {apiResult && <pre className="mt-4 max-h-64 overflow-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100" aria-live="polite">{apiResult}</pre>}
+          <p className="mt-3 text-xs text-slate-500">API endpoint is supplied at build time with VITE_G1P_API_BASE_URL. Configure G1P_CORS_ORIGINS on the API to allow this console's exact deployed origin.</p>
+        </section>
         
         {/* Navigation Tabs */}
         <div className="border-b border-slate-200 mb-8 overflow-x-auto">
@@ -212,7 +208,7 @@ endmodule
                 {[16, 32, 64].map((width) => (
                   <button
                     key={width}
-                    onClick={() => setDataWidth(width)}
+                    onClick={() => { setDataWidth(width); if (width !== 32) setSafeStrategy('SAFE_ZERO'); }}
                     className={`py-2 text-sm font-medium rounded-lg border transition-all ${
                       dataWidth === width 
                         ? 'bg-blue-50 border-blue-600 text-blue-700' 
@@ -260,6 +256,21 @@ endmodule
                   {safeStrategy === 'SAFE_ZERO' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
                 </button>
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="deny-signatures" className="block text-sm font-medium text-slate-700">
+                Exact-match deny signatures (hex)
+              </label>
+              <textarea
+                id="deny-signatures"
+                value={denySignatures}
+                onChange={(event) => setDenySignatures(event.target.value)}
+                rows={3}
+                placeholder={dataWidth === 16 ? 'DEAD, BEEF' : dataWidth === 32 ? 'DEADBEEF, BAD0C0DE' : '00000000DEADBEEF'}
+                className="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              />
+              <p className="text-xs text-slate-500">Only explicitly listed token values are matched. Empty means no tokens are blocked; this is not semantic moderation.</p>
             </div>
 
             <div className="pt-4 border-t border-slate-100">
