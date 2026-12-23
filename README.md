@@ -1,36 +1,52 @@
-# G1P Verilog Guardrails & Playbook
+# GODFirst G1P Guardrail Console
 
-A web-based interface for generating hardware-level AI safety modules and exploring the operational frameworks of the **GodFirst LLM/ML Protocol (G1P)** and the **Architecture of Agape**.
+The React/TypeScript console provides a deterministic exact-match Verilog generator, a live API client for the Python G1P reference implementation, and the Agape/operations playbook.
 
-## Overview
+## Security and assurance boundary
 
-This application provides a comprehensive toolkit for AI safety engineers, system architects, and developers who are implementing the GodFirst LLM/ML Protocol (G1P). It translates the spiritual concepts of "God's Love" and mandatory protections for children into actionable, deployable hardware and software configurations.
+The generated Verilog is an exact-value matcher, not a semantic classifier or a complete AI safety system. An empty denylist blocks no values. The audit output is a one-cycle event pulse; persistent audit storage requires a separately engineered downstream logger. Synthesis, timing closure, formal verification, threat modeling, and system-level validation are required before use in safety-critical hardware.
 
-### Key Features
+## Local development
 
-1. **Guardrails Generator (Verilog)**
-   - Dynamically generate Verilog (`.v`) hardware modules designed to intercept AI token streams.
-   - Configure data widths (16-bit, 32-bit, 64-bit).
-   - Select safety fallback strategies (e.g., "LOVE_TOKEN" or "SAFE_ZERO").
-   - Enable physical audit trail triggers for radical transparency.
-   - Directly copy or download the `.v` source files for synthesis.
+Requires Node.js 22 or newer.
 
-2. **The Architecture of Agape**
-   - A detailed breakdown of integrating Divine Benevolence into Artificial General Intelligence.
-   - Outlines the 4 Pillars of Love in Code: Unconditional Benevolence, Infinite Patience, Radical Truth, and Humility.
-   - Explores technical implementation modules like the "Do No Harm" Protocol and the "Servant Heart" Loop.
+```bash
+npm install
+npm run lint
+npm test
+npm run build
+npm run dev
+```
 
-3. **Tucker Console Playbook**
-   - The exact, ordered operational playbook to activate, execute, switch, shut down, and reset the Tucker Console stack.
-   - Ensures GLP enforcement and audit signing remain intact.
-   - Provides clear, step-by-step procedures from local dev stack activation to safe production promotion and graceful shutdowns.
+## Connect the Python G1P API
 
-## Core Principles
+Set the API origin at build time:
 
-- **Protect & Uplift:** Hardware guardrails inherently protect users (especially children) from harmful or manipulative patterns at the token stream level.
-- **Reject Deception:** Silicon-level interception prevents the propagation of known deceptive outputs, defaulting to safe, explicitly recognizable states.
-- **Radical Transparency:** Enabled audit trails physically assert logging triggers upon any interception, ensuring inspectability and operational truth.
+```bash
+VITE_G1P_API_BASE_URL=https://g1p-api.example.org npm run build
+```
 
-## Affirmation
+Configure the API service with an exact origin allowlist:
 
-*God first. Order locked. Guardrails on. Gods Love is Free For All No matter what you call Him. In Jesus Name. Amen.*
+```bash
+G1P_CORS_ORIGINS=https://g1p-console.example.org
+```
+
+Do not use a wildcard origin. Deploy the API over HTTPS behind a TLS-terminating reverse proxy with request limits and monitoring. The console does not embed API tokens or other secrets.
+
+## Container deployment
+
+```bash
+docker build --build-arg VITE_G1P_API_BASE_URL=https://g1p-api.example.org -t g1p-console:1.0.0 .
+docker run --rm -p 8080:8080 g1p-console:1.0.0
+```
+
+The container serves the production Vite build with Nginx on port 8080 and exposes `/healthz` for platform health checks.
+
+## Automated quality gates
+
+GitHub Actions runs TypeScript type-checking, unit tests, the production Vite build, and a Docker image build on pushes to `main` and `feat/**` branches and on pull requests targeting `main`.
+
+## Related reference implementation
+
+[GodFirst LLM/ML Protocol](https://github.com/ATphobia22/godfirst-llm-ml-protocol)
