@@ -228,6 +228,7 @@ export default function App() {
               <div className="space-y-2">
                 <button
                   onClick={() => setSafeStrategy('LOVE_TOKEN')}
+                  disabled={dataWidth !== 32}
                   className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${
                     safeStrategy === 'LOVE_TOKEN'
                       ? 'bg-blue-50 border-blue-600 text-blue-900'
