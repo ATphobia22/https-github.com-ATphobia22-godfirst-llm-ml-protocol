@@ -191,5 +191,5 @@ export function buildComplianceMarkdown(spec: ComplianceSpec): string {
     'God first. Order locked. Guardrails on.',
     '',
   ];
-  return lines.join('\\n');
+  return lines.join('\n');
 }
