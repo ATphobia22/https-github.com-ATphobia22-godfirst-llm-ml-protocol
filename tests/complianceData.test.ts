@@ -37,6 +37,6 @@ test('rejects unknown detailed-control identifiers and exports an explicit assur
   assert.match(markdown, /G1P-STD-1\.0/);
   assert.match(markdown, /not legal advice, regulatory approval, or certification/i);
   assert.match(markdown, /EU AI Act/);
-  assert.ok(markdown.includes('\\n'));
+  assert.ok(markdown.includes('\n'));
   assert.equal(markdown.includes('\\\\n'), false);
 });
