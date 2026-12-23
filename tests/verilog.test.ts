@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateVerilog } from '../src/lib/verilog.ts';
+import { generateVerilog, generateVerilogTestbench } from '../src/lib/verilog.ts';
 
 test('generates exact-match deny logic and a one-cycle audit pulse', () => {
   const source = generateVerilog({
@@ -90,3 +90,14 @@ test('rejects unsafe flag decisions by replacing token and capturing telemetry',
   assert.match(source, /audit_event_count <= audit_event_count \+ 1'b1/);
 });
 
+
+test('generates a runnable fail-closed testbench for every supported width', () => {
+  for (const width of [16, 32, 64] as const) {
+    const bench = generateVerilogTestbench(width);
+    assert.match(bench, /flag_harm_child/);
+    assert.match(bench, /flag_deception/);
+    assert.match(bench, /flag_manipulation/);
+    assert.match(bench, /audit_event_count/);
+    assert.match(bench, /fail-closed lock/);
+  }
+});
