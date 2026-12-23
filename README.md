@@ -68,6 +68,10 @@ Simulation and lint do not establish production silicon qualification. Before de
 7. Integration verification against the actual tokenizer, token framing, downstream handshake, and fallback encoding.
 8. External append-only audit sink, cryptographic integrity, key management, retention, and incident response validation.
 
+## Regulatory traceability
+
+The December 2026 source-backed NIST SI RMF, EU AI Act, and ISO/IEC 42001 baseline is documented in [docs/REGULATORY-TRACEABILITY-2026-12-23.md](docs/REGULATORY-TRACEABILITY-2026-12-23.md). These governance obligations are documented separately from RTL because applicability is determined by system context and legal role, not by token-level logic.
+
 ## G1P assurance statement
 
 The four G1P principles—Unconditional Benevolence, Infinite Patience, Radical Truth, and Humility—are represented as fail-closed protection, deterministic bounded behavior, explicit policy/audit evidence, and no ordinary runtime bypass. These are engineering design intentions, not a claim that hardware possesses moral understanding or that a single RTL module guarantees all AI safety.
