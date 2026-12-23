@@ -61,3 +61,32 @@ test('deduplicates and normalizes deny signatures', () => {
   });
   assert.equal((source.match(/16'h00A1/g) ?? []).length, 1);
 });
+
+test('wires immutable policy decision inputs into fail-closed locked interception', () => {
+  const source = generateVerilog({
+    dataWidth: 32,
+    fallback: 'zero',
+    auditEnabled: true,
+    denySignatures: [],
+  });
+  assert.match(source, /flag_harm_child/);
+  assert.match(source, /flag_deception/);
+  assert.match(source, /flag_manipulation/);
+  assert.match(source, /guardrail_locked <= 1'b1/);
+  assert.match(source, /audit_blocked_token/);
+  assert.match(source, /audit_event_count/);
+  assert.match(source, /intercept_req/);
+});
+
+test('rejects unsafe flag decisions by replacing token and capturing telemetry', () => {
+  const source = generateVerilog({
+    dataWidth: 16,
+    fallback: 'zero',
+    auditEnabled: true,
+    denySignatures: [],
+  });
+  assert.match(source, /if \(intercept_req\)/);
+  assert.match(source, /audit_blocked_token <= token_in/);
+  assert.match(source, /audit_event_count <= audit_event_count \+ 1'b1/);
+});
+
