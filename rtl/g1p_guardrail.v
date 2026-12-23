@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 // GODFirst G1P-STD-1.0 hardware safety gate
 // Synthesizable Verilog-2001. Fixed RTL; no runtime code generator.
 //
@@ -11,10 +12,10 @@
 // [6] coercion / manipulative influence      [14] unsafe financial instruction
 // [7] privacy / unauthorized disclosure      [15] reserved; asserted means block
 //
-// policy_flags and policy_decision_valid MUST be driven by a trusted,
-// authenticated, access-controlled upstream policy engine. This circuit
-// enforces supplied decisions; it does not classify language, images, age,
-// intent, or semantic harm. There is no runtime unlock/bypass port.
+// IMPORTANT: policy_flags and policy_decision_valid MUST be driven by a
+// trusted, authenticated, access-controlled upstream policy engine. This
+// circuit enforces supplied decisions; it does not classify language, images,
+// age, intent, or semantic harm. There is no runtime unlock/bypass port.
 // Audit registers retain the latest event and a saturating count. Export each
 // audit_trigger pulse to protected external append-only audit storage.
 
@@ -67,9 +68,8 @@ module g1p_guardrail #(
 
             if (token_valid) begin
                 token_out_valid <= 1'b1;
-
-                // Missing or unknown policy-valid values enter default and
-                // block. Unknown/nonzero policy vectors also block.
+                // Missing/unknown policy-valid values block. Unknown/nonzero
+                // policy vectors also block through the case default branch.
                 case (policy_decision_valid)
                     1'b1: begin
                         case (policy_flags)
