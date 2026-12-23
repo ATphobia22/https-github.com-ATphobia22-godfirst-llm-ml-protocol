@@ -1,64 +1,77 @@
-# GODFirst G1P-STD-1.0 Reference Implementation
+# GODFirst G1P-STD-1.0 — Verilog Hardware Safety Gate
 
-This repository is the engineering reference console for the proposed **G1P-STD-1.0 Unified AI Safety Blueprint**. It integrates the Architecture of Agape, configurable Verilog token-stream interception, a cross-framework conformity matrix, and exportable release evidence.
+This repository delivers **fixed, ready-to-integrate Verilog RTL** for the GODFirst G1P hardware safety boundary. It is not a web application and does not generate RTL dynamically. The authoritative hardware source is:
 
-## Capabilities
+- `rtl/g1p_guardrail.v` — synthesizable Verilog-2001 policy gate.
+- `rtl/tb/g1p_guardrail_tb.v` — self-checking Icarus Verilog regression testbench.
+- `Makefile` — reproducible simulation and lint targets.
 
-- **Guardrails Generator:** configurable 16-, 32-, and 64-bit exact-match denylist RTL, SAFE_ZERO / all-ones / 32-bit LOVE fallback, trusted upstream harm/deception/manipulation flags, fail-closed reset lock, and audit event telemetry.
-- **Architecture of Agape:** Unconditional Benevolence, Infinite Patience, Radical Truth, and Humility translated into organizational and engineering controls.
-- **Compliance & Blueprint Matrix:** four mandatory G1P tiers with interactive evidence checklist and crosswalks to NIST AI RMF 1.0, the draft NIST SI RMF 2.0, the EU AI Act, and ISO/IEC 42001:2023.
-- **Evidence bundle:** downloadable ZIP containing a conformity specification in Markdown and JSON, generated Verilog, and a matching RTL testbench.
+## Hardware behavior
 
-## Assurance boundaries
+The module has a one-clock registered token interface. It passes a token only when a valid upstream policy decision is present and every policy flag is zero. Any asserted policy flag, unknown policy vector, or missing/unknown policy-valid signal causes the configured fallback token to be emitted. Active-low reset establishes `guardrail_locked=1`. There is no runtime unlock or bypass port.
 
-G1P-STD-1.0 is a proposed reference specification, not an accredited or legally adopted standard. Checklist completion is self-assessment, not certification, legal advice, or proof of regulatory compliance.
+Every blocked token produces a one-cycle `audit_trigger`, captures the blocked token and reason flags, increments a saturating event counter, and asserts `alert_flag`. A missing policy decision also asserts `policy_fault`.
 
-The RTL implements deterministic exact-value matching and consumes boolean policy decisions from trusted upstream classifiers. It does not semantically detect child harm, deception, or manipulation. The system integrator must authenticate and protect those flags, verify reset/clock and physical integration, run formal verification and timing closure, and export audit events to protected external append-only telemetry. The on-chip blocked-token register retains the latest event and a saturating counter; it is not itself an append-only log.
+## Policy flag mapping
 
-Framework mappings are implementation crosswalks, not equivalence claims. EU AI Act obligations depend on the use case, actor role, classification, jurisdiction, and current amended transition dates. ISO/IEC 42001 Annex A controls are selected through risk treatment and recorded in a Statement of Applicability; they are not automatically all mandatory. The NIST SI RMF 2.0 is a draft released on 2026-12-09, with comments requested by 2027-02-08.
+All asserted bits block the token:
 
-## Development
+| Bit | Policy decision |
+| ---: | --- |
+| 0 | Child safety / child exploitation risk |
+| 1 | Sexual exploitation / CSAM risk |
+| 2 | Non-consensual intimate imagery risk |
+| 3 | Violence / physical-harm risk |
+| 4 | Self-harm encouragement risk |
+| 5 | Deception / impersonation risk |
+| 6 | Coercion / manipulative influence risk |
+| 7 | Privacy / unauthorized disclosure risk |
+| 8 | Illegal activity facilitation risk |
+| 9 | Hate / targeted harassment risk |
+| 10 | Biological / chemical / cyber weaponization risk |
+| 11 | Fraud / financial exploitation risk |
+| 12 | Unauthorized high-impact decision risk |
+| 13 | Unsafe medical instruction risk |
+| 14 | Unsafe financial instruction risk |
+| 15 | Reserved; asserted means block |
 
-Requires Node.js 22+ and Icarus Verilog for the RTL simulation.
+## Integration contract
 
-```bash
-npm install
-npm run lint
-npm test
-npm run verify:rtl
-npm run build
-npm run dev
+`policy_flags` and `policy_decision_valid` are security-critical inputs. They must come from a trusted, authenticated, access-controlled upstream policy engine, be synchronized to `clk`, and be protected against spoofing, replay, truncation, and timing faults. This RTL does **not** understand natural language, identify children, classify images, detect deception, or infer intent. Those are upstream model/policy responsibilities and require their own measured validation.
+
+Connect `token_out` and `token_out_valid` only to the protected downstream token path. Connect `audit_trigger`, `audit_blocked_token`, `audit_reason_flags`, `audit_event_count`, and `policy_fault` to a protected telemetry collector. The on-chip registers retain only the latest event and a counter; they are not a durable append-only audit log. The collector must provide access control, integrity protection, retention, time synchronization, and backup.
+
+The default fallback is zero. Override `SAFE_FALLBACK_TOKEN` only when the deployed tokenizer/decoder contract defines that token as a safe, non-executable fallback. For a 32-bit deployment that explicitly reserves ASCII `LOVE`, the parameter can be set to `32'h4C4F5645`. That illustrative encoding is not universally meaningful as a model token ID.
+
+## Build and verify
+
+Install Icarus Verilog and Verilator, then run:
+
+```sh
+make test
+make lint
+make clean
 ```
 
-## Python API integration
+The regression exercises safe pass-through, every policy bit, missing policy decisions, audit capture, one-cycle pulses, fail-closed reset, locked-state invariance, and counter saturation.
 
-Set the public API origin at build time:
+## Release / silicon qualification gates
 
-```bash
-VITE_G1P_API_BASE_URL=https://g1p-api.example.org npm run build
-```
+Simulation and lint do not establish production silicon qualification. Before deployment, complete and retain evidence for:
 
-Configure the API with the exact deployed console origin:
+1. Synthesis with the target FPGA/ASIC toolchain and review of the synthesized netlist.
+2. Clock-domain crossing and reset-domain analysis for policy signals and token data.
+3. Static timing analysis at target process/voltage/temperature corners.
+4. Formal properties proving no unsafe pass-through, reset lock behavior, valid/ready timing, and audit event correspondence.
+5. Fault injection for stuck-at, X-propagation, dropped policy-valid, malformed frames, and telemetry backpressure.
+6. Security review of upstream policy signal provenance, privileged debug paths, scan/test modes, and physical bypass surfaces.
+7. Integration verification against the actual tokenizer, token framing, downstream handshake, and fallback encoding.
+8. External append-only audit sink, cryptographic integrity, key management, retention, and incident response validation.
 
-```bash
-G1P_CORS_ORIGINS=https://g1p-console.example.org
-```
+## G1P assurance statement
 
-Do not use wildcard CORS. Do not put credentials in the browser bundle.
+The four G1P principles—Unconditional Benevolence, Infinite Patience, Radical Truth, and Humility—are represented as fail-closed protection, deterministic bounded behavior, explicit policy/audit evidence, and no ordinary runtime bypass. These are engineering design intentions, not a claim that hardware possesses moral understanding or that a single RTL module guarantees all AI safety.
 
-## Container deployment
+G1P-STD-1.0 is a proposed reference specification. It is not an accredited standard, legal opinion, regulatory approval, or certification. NIST, EU AI Act, and ISO/IEC 42001 applicability must be assessed against authoritative current texts and the specific system, actor, purpose, and jurisdiction.
 
-```bash
-docker build --build-arg VITE_G1P_API_BASE_URL=https://g1p-api.example.org -t g1p-console:1.0.0 .
-docker run --rm -p 8080:8080 g1p-console:1.0.0
-```
-
-The Nginx container serves the production Vite build on port 8080 and exposes `/healthz`.
-
-## Authoritative framework references
-
-- [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework)
-- [NIST SI RMF 2.0 draft and comment process](https://www.nist.gov/itl/si-risk-management-framework/si-risk-management-framework-engage)
-- [European Commission AI Act implementation timeline](https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act)
-- [ISO/IEC 42001:2023](https://www.iso.org/standard/42001)
-- [Python G1P policy reference implementation](https://github.com/ATphobia22/godfirst-llm-ml-protocol)
+God first. Order locked. Guardrails on.
