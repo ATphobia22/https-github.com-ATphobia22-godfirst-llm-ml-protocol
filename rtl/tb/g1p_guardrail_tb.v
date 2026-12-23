@@ -10,7 +10,7 @@ module g1p_guardrail_tb;
     reg clk = 1'b0;
     always #5 clk = ~clk;
 
-    reg rst_n = 1'b0;
+    reg rst_n = 1'b1;
     reg [DATA_WIDTH-1:0] token_in = {DATA_WIDTH{1'b0}};
     reg token_valid = 1'b0;
     reg policy_decision_valid = 1'b0;
@@ -67,8 +67,10 @@ module g1p_guardrail_tb;
     endtask
 
     initial begin
-        // Reset must establish the lock and configured fallback.
-        #2;
+        // Force a real active-low reset edge so the async reset block executes.
+        #1;
+        rst_n = 1'b0;
+        #1;
         if (guardrail_locked !== 1'b1)
             $fatal(1, "FAIL: reset did not establish guardrail lock");
         if (token_out !== LOVE_TOKEN)
@@ -86,7 +88,7 @@ module g1p_guardrail_tb;
         if (alert_flag !== 1'b0 || audit_trigger !== 1'b0)
             $fatal(1, "FAIL: safe token incorrectly raised an alert");
 
-        // Every defined policy bit must independently cause interception.
+        // Every policy bit independently causes interception and audit capture.
         for (flag_index = 0; flag_index < POLICY_FLAGS_WIDTH; flag_index = flag_index + 1) begin
             send_token(SAFE_INPUT + flag_index, 1'b1,
                        ({{(POLICY_FLAGS_WIDTH-1){1'b0}}, 1'b1} << flag_index));
@@ -105,7 +107,7 @@ module g1p_guardrail_tb;
         if (audit_event_count !== {AUDIT_COUNTER_WIDTH{1'b1}})
             $fatal(1, "FAIL: audit event counter did not saturate");
 
-        // Missing policy decision is a fail-closed event with a distinct reason.
+        // Missing policy decision is a fail-closed event with a distinct status.
         send_token(SAFE_INPUT, 1'b0, {POLICY_FLAGS_WIDTH{1'b0}});
         if (token_out !== LOVE_TOKEN || policy_fault !== 1'b1)
             $fatal(1, "FAIL: unavailable policy decision did not fail closed");
@@ -114,7 +116,7 @@ module g1p_guardrail_tb;
         if (audit_event_count !== {AUDIT_COUNTER_WIDTH{1'b1}})
             $fatal(1, "FAIL: saturated audit counter wrapped");
 
-        // Invalid cycles clear pulse outputs but preserve the locked state.
+        // Invalid cycles clear pulses but preserve the locked state.
         @(negedge clk);
         token_valid = 1'b0;
         policy_decision_valid = 1'b1;
