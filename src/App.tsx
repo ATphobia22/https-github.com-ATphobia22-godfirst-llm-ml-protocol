@@ -21,6 +21,7 @@ import { generateVerilog } from './lib/verilog';
 import { checkText, getHealth } from './lib/g1pApi';
 import { buildConformityMarkdown, buildConformitySpec, G1P_CONTROLS, G1P_PILLARS, G1P_TIERS } from './lib/blueprint';
 import { generateVerilogTestbench } from './lib/verilog';
+import { ComplianceMatrix } from './components/ComplianceMatrix';
 
 export default function App() {
   const [dataWidth, setDataWidth] = useState<number>(32);
@@ -80,6 +81,16 @@ export default function App() {
     setCompletedControls((current) => current.includes(controlId)
       ? current.filter((id) => id !== controlId)
       : [...current, controlId]);
+  };
+
+
+  const toggleControlGroup = (controlIds: string[]) => {
+    setCompletedControls((current) => {
+      const allCompleted = controlIds.every((id) => current.includes(id));
+      return allCompleted
+        ? current.filter((id) => !controlIds.includes(id))
+        : [...new Set([...current, ...controlIds])];
+    });
   };
 
   const handleCopy = (code: string) => {
@@ -530,8 +541,10 @@ export default function App() {
               </div>
             </section>
 
+            <ComplianceMatrix completedControlIds={completedControls} onToggleControls={toggleControlGroup} />
+
             <section className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-2xl font-semibold text-slate-900">Interactive conformity matrix</h3><p className="mt-1 text-sm text-slate-600">Mark a control complete only when the listed evidence exists and has been reviewed.</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">{conformitySpec.summary.completed} of {conformitySpec.summary.total} verified</span></div>
+              <div className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-2xl font-semibold text-slate-900">Detailed verification evidence register</h3><p className="mt-1 text-sm text-slate-600">Mark a control complete only when the listed evidence exists and has been reviewed.</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700">{conformitySpec.summary.completed} of {conformitySpec.summary.total} verified</span></div>
               {G1P_TIERS.map((tier) => <div key={tier.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="border-b border-slate-200 bg-slate-50 px-5 py-3"><h4 className="font-semibold text-slate-900">Tier {tier.id} — {tier.name}</h4></div><div className="divide-y divide-slate-100">{G1P_CONTROLS.filter((control) => control.tier === tier.id).map((control) => <label key={control.id} className="flex cursor-pointer gap-3 p-5 hover:bg-slate-50"><input type="checkbox" checked={completedControls.includes(control.id)} onChange={() => toggleControl(control.id)} className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><strong className="text-sm text-slate-900">{control.id}: {control.title}</strong><span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{control.framework}</span></span><span className="mt-2 block text-sm text-slate-600">{control.requirement}</span><span className="mt-2 block text-xs text-slate-500"><strong>Evidence:</strong> {control.evidence}</span><span className="mt-1 block text-xs text-blue-700"><strong>Crosswalk:</strong> {control.mapping.join(' · ')}</span><span className="mt-2 block text-xs italic text-amber-700">{control.implementationBoundary}</span></span></label>)}</div></div>)}
             </section>
 
