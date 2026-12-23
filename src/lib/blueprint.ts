@@ -70,7 +70,7 @@ export function buildConformitySpec(input: { completedControlIds: string[]; gene
     summary: { total: controls.length, completed: count, completionPercent: controls.length === 0 ? 0 : Math.round((count / controls.length) * 100) },
     assurance: {
       claimsCertification: false,
-      statement: 'This conformity specification is an implementation aid and proposed crosswalk. It does not constitute legal advice, regulatory approval, accredited certification, or proof of compliance with NIST, the EU AI Act, or ISO/IEC 42001.',
+      statement: 'This conformity specification is an implementation aid and proposed crosswalk. It does not constitute legal advice or certification, regulatory approval, or proof of compliance with NIST, the EU AI Act, or ISO/IEC 42001.',
       limits: [
         'NIST AI RMF 1.0 is voluntary guidance. NIST released the draft SI RMF 2.0 on 2026-12-09; comments are requested by 2027-02-08.',
         'EU AI Act obligations depend on the system, intended purpose, actor role, risk classification, jurisdiction, and applicable transition dates.',
