@@ -25,7 +25,7 @@ test: tools $(BUILD_DIR)
 	$(VVP) $(SIM)
 
 lint: tools
-	$(VERILATOR) --lint-only --Wall --Wno-fatal --top-module g1p_guardrail $(RTL)
+	$(VERILATOR) --lint-only --Wall --top-module g1p_guardrail $(RTL)
 
 clean:
 	rm -rf $(BUILD_DIR)
