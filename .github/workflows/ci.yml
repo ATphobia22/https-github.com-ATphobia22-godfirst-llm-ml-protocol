@@ -1,4 +1,4 @@
-name: G1P Console CI
+name: G1P Verilog RTL CI
 
 on:
   push:
@@ -12,39 +12,38 @@ permissions:
   attestations: write
 
 jobs:
-  verify:
+  rtl:
+    name: RTL simulation, lint, and release evidence
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Type-check
-        run: npm run lint
-      - name: Run unit tests
-        run: npm test
-      - name: Install Verilog simulator
-        run: sudo apt-get update && sudo apt-get install --yes iverilog
-      - name: Simulate generated guardrail RTL
-        run: npm run verify:rtl
-      - name: Build production assets
-        run: npm run build
-      - name: Generate SHA-256 release manifest
-        run: npm run provenance:manifest
-      - name: Upload verified RTL evidence
+      - name: Install Verilog toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes iverilog verilator
+      - name: Run self-checking RTL regression
+        run: make test
+      - name: Run Verilator lint
+        run: make lint
+      - name: Generate source checksums
+        run: |
+          mkdir -p build
+          sha256sum rtl/g1p_guardrail.v rtl/tb/g1p_guardrail_tb.v > build/SHA256SUMS
+      - name: Upload RTL release evidence
         uses: actions/upload-artifact@v4
         with:
-          name: g1p-std-1.0-rtl-evidence
-          path: artifacts/
+          name: g1p-std-1.0-verilog-evidence
+          path: |
+            rtl/g1p_guardrail.v
+            rtl/tb/g1p_guardrail_tb.v
+            build/SHA256SUMS
           if-no-files-found: error
-      - name: Attest release evidence
+      - name: Attest RTL release evidence
         if: github.event_name == 'push'
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: artifacts/*
-      - name: Build production container
-        run: docker build --tag g1p-console:ci .
+          subject-path: |
+            rtl/g1p_guardrail.v
+            rtl/tb/g1p_guardrail_tb.v
+            build/SHA256SUMS
