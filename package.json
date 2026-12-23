@@ -10,7 +10,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "verify:rtl": "tsx scripts/verify-verilog.ts && iverilog -g2012 -s guardrail_tb -o artifacts/guardrail_tb tests/guardrail_tb.v artifacts/g1p_guardrail.v && vvp artifacts/guardrail_tb"
+    "verify:rtl": "tsx scripts/verify-verilog.ts && iverilog -g2012 -s guardrail_tb -o artifacts/guardrail_tb artifacts/guardrail_tb.v artifacts/g1p_guardrail.v && vvp artifacts/guardrail_tb"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -22,7 +22,8 @@
     "vite": "^6.2.3",
     "express": "^4.21.2",
     "dotenv": "^17.2.3",
-    "motion": "^12.23.24"
+    "motion": "^12.23.24",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
