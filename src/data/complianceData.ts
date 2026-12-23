@@ -159,7 +159,7 @@ export function buildComplianceSpec(input: ComplianceSpecInput): ComplianceSpec 
     controls,
     assurance: {
       certificationClaimed: false,
-      statement: 'This checklist is a G1P internal self-assessment and proposed crosswalk. It is not legal advice, regulatory approval, accredited certification, or proof of compliance with NIST, the EU AI Act, or ISO/IEC 42001.',
+      statement: 'This checklist is a G1P internal self-assessment and proposed crosswalk. It is not legal advice, regulatory approval, or certification, and it is not proof of compliance with NIST, the EU AI Act, or ISO/IEC 42001.',
     },
   };
 }
