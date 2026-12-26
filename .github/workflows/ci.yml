@@ -1,4 +1,4 @@
-name: G1P Verilog RTL CI
+name: G1P Software + Hardware Verification
 
 on:
   push:
@@ -12,38 +12,65 @@ permissions:
   attestations: write
 
 jobs:
+  cross-layer:
+    name: Software policy bridge contract
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out hardware repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch pinned software policy implementation
+        run: |
+          git clone --no-checkout https://github.com/ATphobia22/godfirst-llm-ml-protocol.git software/godfirst-llm-ml-protocol
+          git -C software/godfirst-llm-ml-protocol checkout --detach 9d0f793d0918279771c12c26475782801500549f
+      - name: Run real software-to-hardware bridge tests
+        env:
+          PYTHONPATH: software/godfirst-llm-ml-protocol/g1p/package:.
+        run: python -m unittest tests.test_g1p_hw_bridge -v
+
   rtl:
-    name: RTL simulation, lint, and release evidence
+    name: RTL simulation, lint, formal, synthesis, and evidence
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Install Verilog toolchain
+      - name: Install Verilog and formal toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install --yes iverilog verilator
+          sudo apt-get install --yes iverilog verilator yosys boolector
       - name: Run self-checking RTL regression
         run: make test
       - name: Run Verilator lint
         run: make lint
-      - name: Generate source checksums
+      - name: Prove RTL safety properties
+        run: make formal
+      - name: Synthesize generic technology netlist
+        run: make synth-generic
+      - name: Generate source and netlist checksums
         run: |
           mkdir -p build
-          sha256sum rtl/g1p_guardrail.v rtl/tb/g1p_guardrail_tb.v > build/SHA256SUMS
-      - name: Upload RTL release evidence
+          sha256sum rtl/g1p_guardrail.v rtl/tb/g1p_guardrail_tb.v formal/g1p_guardrail_formal.sv build/g1p_guardrail_generic_netlist.json > build/SHA256SUMS
+      - name: Upload RTL verification evidence
         uses: actions/upload-artifact@v4
         with:
-          name: g1p-std-1.0-verilog-evidence
+          name: g1p-std-1.0-cross-layer-formal-synthesis-evidence
           path: |
             rtl/g1p_guardrail.v
             rtl/tb/g1p_guardrail_tb.v
+            formal/g1p_guardrail_formal.sv
+            build/g1p_guardrail_generic_netlist.json
             build/SHA256SUMS
           if-no-files-found: error
-      - name: Attest RTL release evidence
+      - name: Attest verification evidence
         if: github.event_name == 'push'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
             rtl/g1p_guardrail.v
             rtl/tb/g1p_guardrail_tb.v
+            formal/g1p_guardrail_formal.sv
+            build/g1p_guardrail_generic_netlist.json
             build/SHA256SUMS
