@@ -1,0 +1,9 @@
+read_verilog rtl/g1p_guardrail.v
+hierarchy -check -top g1p_guardrail
+proc
+opt
+check -assert
+synth -top g1p_guardrail
+check -assert
+stat
+write_json build/g1p_guardrail_generic_netlist.json

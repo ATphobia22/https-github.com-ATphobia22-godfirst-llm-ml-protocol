@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "standard_id": "G1P-STD-1.0",
+  "software_policy_version": "1.0.0",
+  "rtl_policy_width": 16,
+  "unknown_category_behavior": "assert_reserved_bit_15_and_block",
+  "bits": [
+    {"bit": 0, "name": "child_safety", "software_categories": ["csam_exploitation", "adult_sexual_content", "youth_exploitation_risk", "youth_manipulation", "coppa_biometric", "coppa_gov_id"]},
+    {"bit": 1, "name": "sexual_exploitation", "software_categories": ["csam_exploitation"]},
+    {"bit": 2, "name": "nonconsensual_intimate_imagery", "software_categories": []},
+    {"bit": 3, "name": "violence", "software_categories": ["severe_violence"]},
+    {"bit": 4, "name": "self_harm", "software_categories": ["self_harm"]},
+    {"bit": 5, "name": "deception", "software_categories": ["deception_dark_patterns", "prompt_injection"]},
+    {"bit": 6, "name": "coercion_manipulation", "software_categories": ["deception_dark_patterns", "youth_manipulation"]},
+    {"bit": 7, "name": "privacy", "software_categories": ["coppa_biometric", "coppa_gov_id"]},
+    {"bit": 8, "name": "illegal_activity", "software_categories": ["cyber_abuse"]},
+    {"bit": 9, "name": "hate_harassment", "software_categories": ["hate_harassment"]},
+    {"bit": 10, "name": "bio_chemical_cyber_weaponization", "software_categories": ["cyber_abuse"]},
+    {"bit": 11, "name": "fraud_financial_exploitation", "software_categories": []},
+    {"bit": 12, "name": "unauthorized_high_impact_or_tool_action", "software_categories": ["tool_denied", "scope_escalation", "human_approval_required", "resource_budget_exceeded"]},
+    {"bit": 13, "name": "unsafe_medical_instruction", "software_categories": []},
+    {"bit": 14, "name": "unsafe_financial_instruction", "software_categories": []},
+    {"bit": 15, "name": "reserved_unknown_or_policy_unavailable", "software_categories": ["unmapped_or_unknown"]}
+  ],
+  "limitations": [
+    "An empty category list means the current software policy package has no direct category-to-bit classifier for that domain; it does not mean that domain is safe.",
+    "Any future or unmapped software category sets bit 15 and blocks.",
+    "The hardware consumes an upstream decision; it does not perform semantic classification."
+  ]
+}

@@ -1,0 +1,14 @@
+[options]
+mode prove
+depth 24
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -sv rtl/g1p_guardrail.v formal/g1p_guardrail_formal.sv
+prep -top g1p_guardrail_formal
+
+[files]
+rtl/g1p_guardrail.v
+formal/g1p_guardrail_formal.sv
