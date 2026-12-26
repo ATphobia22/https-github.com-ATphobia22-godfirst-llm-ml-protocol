@@ -14,8 +14,6 @@ G1P_POLICY_VERSION = "1.0.0"
 POLICY_WIDTH = 16
 UNKNOWN_REASON_BIT = 15
 
-# Software category -> hardware reason bits. Multiple bits are intentional:
-# child biometric/government-ID risks are both child-safety and privacy events.
 _CATEGORY_BITS: dict[str, tuple[int, ...]] = {
     "csam_exploitation": (0, 1),
     "adult_sexual_content": (0,),
@@ -92,10 +90,10 @@ def policy_to_hardware(
 ) -> HardwarePolicyFrame:
     """Convert a G1P decision; malformed, stale, unauthenticated, or unknown data blocks.
 
-    `authenticated` must be set only after the caller verifies a trusted signed
-    envelope or mutually-authenticated transport and enforces replay/freshness.
-    The RTL interface consumes a one-cycle valid bit and 16 reason bits; it does
-    not verify signatures, policy versions, timestamps, or sequence numbers.
+    authenticated must be set only after a trusted signed envelope or mutually
+    authenticated transport is verified and replay/freshness checks pass.
+    The RTL interface itself does not verify signatures, versions, timestamps,
+    or sequence numbers.
     """
     data = _read_decision(decision)
     if not authenticated or data is None:
@@ -110,16 +108,17 @@ def policy_to_hardware(
     if not isinstance(version, str) or version != expected_policy_version:
         return HardwarePolicyFrame(False, 1 << UNKNOWN_REASON_BIT, False, str(version), ("policy_version_mismatch",))
 
-    if status not in {"allow", "block", "escalate"} or not isinstance(allowed, bool):
+    if not isinstance(status, str) or status not in {"allow", "block", "escalate"} or not isinstance(allowed, bool):
         return HardwarePolicyFrame(False, 1 << UNKNOWN_REASON_BIT, False, version, ("invalid_decision_shape",))
 
     mask, unknown = _flags_to_mask(flags)
     if status == "allow" and allowed and mask == 0:
-        return HardwarePolicyFrame(True, 0, True, version, tuple(str(x) for x in reasons) if isinstance(reasons, (list, tuple)) else ())
+        safe_reasons = tuple(str(x) for x in reasons) if isinstance(reasons, (list, tuple)) else ()
+        return HardwarePolicyFrame(True, 0, True, version, safe_reasons)
 
     # Never allow contradictory allow+flags, block/escalate, or unmapped categories.
-    if mask == 0 or status != "allow" or not allowed or unknown:
-        mask |= 1 << UNKNOWN_REASON_BIT if mask == 0 or (status == "allow" and allowed) else 0
+    if mask == 0 or (status == "allow" and allowed) or unknown:
+        mask |= 1 << UNKNOWN_REASON_BIT
     if mask == 0:
         mask = 1 << UNKNOWN_REASON_BIT
     safe_reasons = tuple(str(x) for x in reasons) if isinstance(reasons, (list, tuple)) else ()
