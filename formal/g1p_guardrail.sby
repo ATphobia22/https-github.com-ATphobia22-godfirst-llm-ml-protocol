@@ -3,7 +3,7 @@ mode prove
 depth 24
 
 [engines]
-smtbmc boolector
+smtbmc z3
 
 [script]
 read -formal -sv rtl/g1p_guardrail.v formal/g1p_guardrail_formal.sv
