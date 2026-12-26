@@ -40,7 +40,7 @@ jobs:
       - name: Install Verilog and formal toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install --yes iverilog verilator yosys boolector
+          sudo apt-get install --yes iverilog verilator yosys z3
       - name: Run self-checking RTL regression
         run: make test
       - name: Run Verilator lint

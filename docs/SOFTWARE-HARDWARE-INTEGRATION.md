@@ -35,6 +35,6 @@ Quantum compute requires a separate classical trusted control plane. This Verilo
 
 ## Verification status
 
-`make test` and `make lint` remain RTL simulation/lint gates. `make formal` adds bounded induction/property checking for reset lock, safe pass-through conditions, blocked-token fallback, audit correspondence, policy fault, and counter saturation. `make synth-generic` produces a generic Yosys netlist and statistics; it is not FPGA/ASIC place-and-route or timing closure.
+`make test` and `make lint` remain RTL simulation/lint gates. `make formal` runs induction-based property checking for reset lock, safe pass-through conditions, blocked-token fallback, audit correspondence, policy fault, and counter saturation. `make synth-generic` produces a generic Yosys netlist and statistics; it is not FPGA/ASIC place-and-route or timing closure.
 
 A target-specific synthesis run cannot be honestly completed until the target is named. FPGA requires the vendor/part (for example, AMD/Xilinx Artix-7 `xc7a35t...` or Intel Cyclone 10 `10CL...`) and clock/I/O constraints. ASIC requires the process node/library, PDK and standard-cell libraries, clock constraints, IO assumptions, and signoff corners. No device-specific area, Fmax, power, or silicon-readiness claim is made here.

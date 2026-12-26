@@ -5,7 +5,7 @@ VVP ?= vvp
 VERILATOR ?= verilator
 YOSYS ?= yosys
 SMTBMC ?= yosys-smtbmc
-BOOLECTOR ?= boolector
+Z3 ?= z3
 BUILD_DIR := build
 RTL := rtl/g1p_guardrail.v
 TB := rtl/tb/g1p_guardrail_tb.v
@@ -25,7 +25,7 @@ rtl-tools:
 formal-tools:
 	@command -v $(YOSYS) >/dev/null 2>&1 || { echo "yosys is required for formal verification" >&2; exit 1; }
 	@command -v $(SMTBMC) >/dev/null 2>&1 || { echo "yosys-smtbmc is required for formal verification" >&2; exit 1; }
-	@command -v $(BOOLECTOR) >/dev/null 2>&1 || { echo "boolector is required as the SMT solver" >&2; exit 1; }
+	@command -v $(Z3) >/dev/null 2>&1 || { echo "z3 is required as the SMT solver" >&2; exit 1; }
 
 synth-tools:
 	@command -v $(YOSYS) >/dev/null 2>&1 || { echo "yosys is required for synthesis" >&2; exit 1; }
@@ -42,7 +42,7 @@ lint: rtl-tools
 
 formal: formal-tools $(BUILD_DIR)
 	$(YOSYS) -p 'read_verilog -formal -sv $(RTL) $(FORMAL_TB); prep -top g1p_guardrail_formal; async2sync; dffunmap; write_smt2 -wires $(FORMAL_SMT)'
-	$(SMTBMC) -s boolector -t 24 --presat $(FORMAL_SMT)
+	$(SMTBMC) -s z3 -i -t 24 --presat $(FORMAL_SMT)
 
 synth-generic: synth-tools $(BUILD_DIR)
 	$(YOSYS) -s scripts/synth_generic.ys
