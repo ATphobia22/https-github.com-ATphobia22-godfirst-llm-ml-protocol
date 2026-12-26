@@ -29,7 +29,7 @@ jobs:
       - name: Run real software-to-hardware bridge tests
         env:
           PYTHONPATH: software/godfirst-llm-ml-protocol/g1p/package:.
-        run: python -m unittest tests.test_g1p_hw_bridge -v
+        run: python -m unittest discover -s tests -p 'test_g1p_hw_bridge.py' -v
 
   rtl:
     name: RTL simulation, lint, formal, synthesis, and evidence
