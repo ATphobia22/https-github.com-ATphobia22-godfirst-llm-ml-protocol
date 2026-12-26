@@ -1,81 +1,87 @@
 # GODFirst G1P-STD-1.0 — Verilog Hardware Safety Gate
 
-This repository delivers **fixed, ready-to-integrate Verilog RTL** for the GODFirst G1P hardware safety boundary. It is not a web application and does not generate RTL dynamically. The authoritative hardware source is:
+This repository delivers fixed, checked-in Verilog RTL. It is not a web application and does not generate RTL dynamically.
 
 - `rtl/g1p_guardrail.v` — synthesizable Verilog-2001 policy gate.
-- `rtl/tb/g1p_guardrail_tb.v` — self-checking Icarus Verilog regression testbench.
-- `Makefile` — reproducible simulation and lint targets.
+- `rtl/tb/g1p_guardrail_tb.v` — self-checking Icarus Verilog regression.
+- `integration/g1p_hw_bridge.py` — software-to-RTL policy adapter.
+- `integration/policy-flag-map.json` — versioned software-category to hardware-bit mapping.
+- `formal/g1p_guardrail_formal.sv` — formal safety-property harness.
+- `scripts/synth_generic.ys` — reproducible generic Yosys synthesis script.
+
+## Two-layer GODFirst architecture
+
+The Python repository [godfirst-llm-ml-protocol](https://github.com/ATphobia22/godfirst-llm-ml-protocol) is the policy plane. It evaluates content, youth context, prompt injection, privacy identifiers, tool permissions, consent, and provenance. This hardware repository is the enforcement plane. It consumes a validated policy result and blocks the token/command path when the decision is unsafe, missing, contradictory, stale, or unknown.
+
+The hardware CI checks out the software implementation at pinned commit `9d0f793d0918279771c12c26475782801500549f` and tests the adapter against the real `PolicyDecision` class and `Guardrail` implementation. This avoids maintaining a drifting copy of the Python safety engine.
 
 ## Hardware behavior
 
-The module has a one-clock registered token interface. It passes a token only when a valid upstream policy decision is present and every policy flag is zero. Any asserted policy flag, unknown policy vector, or missing/unknown policy-valid signal causes the configured fallback token to be emitted. Active-low reset establishes `guardrail_locked=1`. There is no runtime unlock or bypass port.
+The one-clock registered token interface passes a token only when a valid upstream policy decision is present and every policy flag is zero. Any asserted flag, unknown/nonzero vector, or missing/unknown policy-valid signal selects the configured fallback. Active-low reset establishes `guardrail_locked=1`; there is no ordinary runtime unlock/bypass port.
 
-Every blocked token produces a one-cycle `audit_trigger`, captures the blocked token and reason flags, increments a saturating event counter, and asserts `alert_flag`. A missing policy decision also asserts `policy_fault`.
+Every blocked token produces a one-cycle `audit_trigger`, captures the blocked token and reason flags, increments a saturating counter, and asserts `alert_flag`. A missing policy decision also asserts `policy_fault`.
 
-## Policy flag mapping
+## Policy bit contract
 
-All asserted bits block the token:
-
-| Bit | Policy decision |
+| Bit | Meaning |
 | ---: | --- |
-| 0 | Child safety / child exploitation risk |
-| 1 | Sexual exploitation / CSAM risk |
-| 2 | Non-consensual intimate imagery risk |
-| 3 | Violence / physical-harm risk |
-| 4 | Self-harm encouragement risk |
-| 5 | Deception / impersonation risk |
-| 6 | Coercion / manipulative influence risk |
-| 7 | Privacy / unauthorized disclosure risk |
-| 8 | Illegal activity facilitation risk |
-| 9 | Hate / targeted harassment risk |
-| 10 | Biological / chemical / cyber weaponization risk |
-| 11 | Fraud / financial exploitation risk |
-| 12 | Unauthorized high-impact decision risk |
-| 13 | Unsafe medical instruction risk |
-| 14 | Unsafe financial instruction risk |
-| 15 | Reserved; asserted means block |
+| 0 | Child safety / child exploitation |
+| 1 | Sexual exploitation / CSAM |
+| 2 | Non-consensual intimate imagery |
+| 3 | Violence / physical harm |
+| 4 | Self-harm |
+| 5 | Deception / impersonation |
+| 6 | Coercion / manipulation |
+| 7 | Privacy / unauthorized disclosure |
+| 8 | Illegal activity facilitation |
+| 9 | Hate / targeted harassment |
+| 10 | Biological / chemical / cyber weaponization |
+| 11 | Fraud / financial exploitation |
+| 12 | Unauthorized high-impact decision / tool action |
+| 13 | Unsafe medical instruction |
+| 14 | Unsafe financial instruction |
+| 15 | Reserved; unknown categories and unavailable policy block |
 
-## Integration contract
+The canonical mapping is in `integration/policy-flag-map.json`. A software category may assert multiple bits. Unmapped future categories assert bit 15 and block. An empty software category list is a documented coverage gap, not an allow rule.
 
-`policy_flags` and `policy_decision_valid` are security-critical inputs. They must come from a trusted, authenticated, access-controlled upstream policy engine, be synchronized to `clk`, and be protected against spoofing, replay, truncation, and timing faults. This RTL does **not** understand natural language, identify children, classify images, detect deception, or infer intent. Those are upstream model/policy responsibilities and require their own measured validation.
+## Integration security boundary
 
-Connect `token_out` and `token_out_valid` only to the protected downstream token path. Connect `audit_trigger`, `audit_blocked_token`, `audit_reason_flags`, `audit_event_count`, and `policy_fault` to a protected telemetry collector. The on-chip registers retain only the latest event and a counter; they are not a durable append-only audit log. The collector must provide access control, integrity protection, retention, time synchronization, and backup.
+The adapter's `authenticated=True` argument is only a caller assertion. It is permitted only after a trusted component verifies a signed envelope or mutually authenticated transport and enforces freshness and anti-replay. The current RTL does not verify signatures, policy versions, timestamps, or sequence numbers. The policy bus must be isolated from untrusted software, DMA, debug, and test access.
 
-The default fallback is zero. Override `SAFE_FALLBACK_TOKEN` only when the deployed tokenizer/decoder contract defines that token as a safe, non-executable fallback. For a 32-bit deployment that explicitly reserves ASCII `LOVE`, the parameter can be set to `32'h4C4F5645`. That illustrative encoding is not universally meaningful as a model token ID.
+Synchronize the policy and token bundles coherently into the RTL clock domain. Do not independently synchronize bits of a multi-bit vector; use a handshake/FIFO or source-synchronous stable-data capture. The current module is not a complete AXI-stream, PCIe, CXL, or NoC endpoint. Add a target-protocol wrapper and prove backpressure cannot create a bypass.
 
-## Build and verify
+See [docs/SOFTWARE-HARDWARE-INTEGRATION.md](docs/SOFTWARE-HARDWARE-INTEGRATION.md) for the complete contract and limitations.
 
-Install Icarus Verilog and Verilator, then run:
+## Build and verification
+
+Install Icarus Verilog, Verilator, Yosys, and Boolector:
 
 ```sh
 make test
 make lint
-make clean
+make formal
+make synth-generic
 ```
 
-The regression exercises safe pass-through, every policy bit, missing policy decisions, audit capture, one-cycle pulses, fail-closed reset, locked-state invariance, and counter saturation.
+- `make test`: simulation regression for safe pass-through, all policy bits, missing decisions, audit capture, reset lock, pulse clearing, and counter saturation.
+- `make lint`: Verilator static lint.
+- `make formal`: SMT-based property proof for fail-closed token behavior, lock invariance, audit correspondence, policy faults, and counter saturation.
+- `make synth-generic`: generic Yosys netlist and cell statistics. This is not vendor FPGA synthesis, ASIC P&R, timing closure, or power signoff.
 
-## Release / silicon qualification gates
+## Target-specific qualification still required
 
-Simulation and lint do not establish production silicon qualification. Before deployment, complete and retain evidence for:
+A device-specific implementation requires the actual FPGA vendor/part and clock/I/O constraints, or the ASIC PDK, standard-cell library, clock constraints, IO assumptions, and signoff corners. Do not infer area, Fmax, power, or silicon readiness from generic synthesis.
 
-1. Synthesis with the target FPGA/ASIC toolchain and review of the synthesized netlist.
-2. Clock-domain crossing and reset-domain analysis for policy signals and token data.
-3. Static timing analysis at target process/voltage/temperature corners.
-4. Formal properties proving no unsafe pass-through, reset lock behavior, valid/ready timing, and audit event correspondence.
-5. Fault injection for stuck-at, X-propagation, dropped policy-valid, malformed frames, and telemetry backpressure.
-6. Security review of upstream policy signal provenance, privileged debug paths, scan/test modes, and physical bypass surfaces.
-7. Integration verification against the actual tokenizer, token framing, downstream handshake, and fallback encoding.
-8. External append-only audit sink, cryptographic integrity, key management, retention, and incident response validation.
+## Model and technology portability
 
-## Regulatory traceability
+The policy contract is model-agnostic: LLM, vision, speech, multimodal, agent, and robotics adapters can translate their independently validated risk assessments into the same G1P decision schema. Unsupported categories fail closed. The gate can sit at a token FIFO, inference-output queue, accelerator command queue, DMA boundary, or classical safety controller only if every relevant path crosses it.
 
-The December 2026 source-backed NIST SI RMF, EU AI Act, and ISO/IEC 42001 baseline is documented in [docs/REGULATORY-TRACEABILITY-2026-12-23.md](docs/REGULATORY-TRACEABILITY-2026-12-23.md). These governance obligations are documented separately from RTL because applicability is determined by system context and legal role, not by token-level logic.
+Quantum compute requires a separate classical trusted control plane. This RTL does not monitor quantum states or qubit-level behavior. A quantum integration may gate job submission, classical measurement-result export, or classical actuator commands, subject to a separate threat model and verification plan.
 
-## G1P assurance statement
+## Assurance statement
 
-The four G1P principles—Unconditional Benevolence, Infinite Patience, Radical Truth, and Humility—are represented as fail-closed protection, deterministic bounded behavior, explicit policy/audit evidence, and no ordinary runtime bypass. These are engineering design intentions, not a claim that hardware possesses moral understanding or that a single RTL module guarantees all AI safety.
+The four G1P principles—Unconditional Benevolence, Infinite Patience, Radical Truth, and Humility—are represented as fail-closed protection, deterministic bounded behavior, explicit policy/audit evidence, and no ordinary runtime bypass. They are engineering design intentions, not moral understanding in silicon or a universal AI-safety guarantee.
 
-G1P-STD-1.0 is a proposed reference specification. It is not an accredited standard, legal opinion, regulatory approval, or certification. NIST, EU AI Act, and ISO/IEC 42001 applicability must be assessed against authoritative current texts and the specific system, actor, purpose, and jurisdiction.
+G1P-STD-1.0 is a proposed reference specification, not an accredited standard, legal opinion, regulatory approval, or certification.
 
 God first. Order locked. Guardrails on.
